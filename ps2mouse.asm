@@ -25,7 +25,7 @@ C               equ     0x00
 ; ------------------------------------------
 
 
-        list    p=pic16c84
+        list    p=pic16f84
 
 
 ; ---------- registers definition -----------
@@ -68,6 +68,22 @@ main:   bsf     STATUS,RP0      ; page 1
         xorlw   0x00            ; mouse ID code should be $00
         btfss   STATUS,Z
         goto    IERROR
+        ifdef   HESE
+        ; A4000TX U976 startup reconstructed from the supplied PIC16F84 HEX.
+        ; Each command and parameter must receive its own acknowledgement.
+        movlw   0xe8            ; Set resolution
+        call    MOUSECMD
+        movlw   0x03            ; 8 counts/mm
+        call    MOUSECMD
+        movlw   0xe6            ; 1:1 scaling
+        call    MOUSECMD
+        movlw   0xf3            ; Set sample rate
+        call    MOUSECMD
+        movlw   0xc8            ; 200 reports/s
+        call    MOUSECMD
+        movlw   0xf4            ; Enable data reporting
+        call    MOUSECMD
+        else
         movlw   0xf4            ; "Enable Data Reporting" command to mouse
         movwf   byte
         call    NEWPAR          ; get parity for $F4
@@ -80,6 +96,7 @@ main:   bsf     STATUS,RP0      ; page 1
         xorlw   0xfa
         btfss   STATUS,Z
         goto    IERROR
+        endif
         call    REL
 CHK:    call    REC             ; receive byte1 from mouse packet
         call    INHIB
@@ -254,6 +271,23 @@ SL8:    btfss   PORTA,1
         return
 
 ; -------------- subroutines --------------
+
+        ifdef   HESE
+; W holds a command or parameter. Return with the clock inhibited.
+MOUSECMD:
+        movwf   byte
+        call    NEWPAR
+        call    REL
+        call    DEL200
+        call    SEND
+        call    REC
+        call    INHIB
+        movf    byte,W
+        xorlw   0xfa            ; PS/2 ACK
+        btfss   STATUS,Z
+        goto    IERROR
+        return
+        endif
 
 SNDBIT: rrf     byte            ; send data bit
         btfsc   STATUS,C
